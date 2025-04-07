@@ -1,11 +1,14 @@
 from fastapi import FastAPI
-from api import price_data, portfolio, trade  # Import routers
+from api.price_data import router as price_data_router  # Importing the router directly
+from api.portfolio import router as portfolio_router
+from api.trade import router as trade_router
 
 app = FastAPI()
 
-app.include_router(price_data.router, prefix="/price")
-app.include_router(portfolio.router, prefix="/portfolio")
-app.include_router(trade.router, prefix="/trade")
+# Include the routers with their respective prefixes
+app.include_router(price_data_router, prefix="/price")
+app.include_router(portfolio_router, prefix="/portfolio")
+app.include_router(trade_router, prefix="/trade")
 
 @app.get("/")
 def read_root():

@@ -1,8 +1,14 @@
 from fastapi import APIRouter
+from services.price_data import fetch_price_data
 
 router = APIRouter()
 
-@router.get("/{symbol}")
+@router.get("/price/{symbol}")
 def get_price(symbol: str):
-    prices = {"BTC": 45000.0, "ETH": 3000.0, "SOL": 100.0}
-    return {"symbol": symbol, "price": prices.get(symbol, "Symbol not found")}
+    try:
+        price = fetch_price_data(symbol)
+        if price is None:
+            return {"error": f"Price for {symbol} not found."}
+        return {"symbol": symbol, "price": price}
+    except Exception as e:
+        return {"error": str(e)}
