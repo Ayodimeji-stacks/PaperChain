@@ -1,20 +1,17 @@
 {
-    "version": 2,
-    "builds": [
-      {
-        "src": "api/**/*.py",
-        "use": "@vercel/python"
-      },
-      {
-        "src": "src/app/**/*",
-        "use": "@vercel/static"
-      }
-    ],
-    "routes": [
-      {
-        "src": "/api/(.*)",
-        "dest": "/api/$1.py"
-      }
-    ]
-  }
+  "version": 2,
+  "builds": [
+    {
+      "src": "api/demo_trading.py",
+      "use": "@vercel/python"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/api/demo_trading",
+      "dest": "/api/demo_trading.py"
+    }
+  ]
+}
+
   
