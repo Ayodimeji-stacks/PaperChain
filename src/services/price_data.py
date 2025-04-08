@@ -1,26 +1,46 @@
-import requests
 import os
+import requests
 from dotenv import load_dotenv
 
-# Load environment variables from .env file
 load_dotenv()
 
-SOLANA_TRACKER_API_URL = os.getenv("SOLANA_TRACKER_API_URL")
-API_KEY = os.getenv("API_KEY")  # The key you provided
+BASE_URL = os.getenv("SOLANA_TRACKER_API_URL")
+API_KEY = os.getenv("SOLANA_TRACKER_API_KEY")
 
-def fetch_price_data(symbol: str):
-    """Fetch the price for the given symbol from Solana Tracker API."""
-    url = f"{SOLANA_TRACKER_API_URL}/v1/market/{symbol}/price"
+HEADERS = {
+    "x-api-key": API_KEY  # Use x-api-key instead of Authorization
+}
+
+def search_token_from_api(token_query: str):
+    """
+    Fetches token data from the Solana Tracker API based on the token name.
+    Returns a list of tokens and their price info, or an error message.
+    """
+    url = f"{BASE_URL}/search"
+    params = {"query": token_query}
     
-    headers = {
-        "Authorization": f"Bearer {API_KEY}"
-    }
-    
-    response = requests.get(url, headers=headers)
-    
-    if response.status_code == 200:
+    try:
+        response = requests.get(url, headers=HEADERS, params=params)
+        response.raise_for_status()
         data = response.json()
-        # Example response structure: {"price": 45000.0}
-        return data.get("price")
-    else:
-        return None
+
+        # Check if the response contains a 'data' key and that it's a list
+        if 'data' not in data or not isinstance(data['data'], list):
+            return {"error": "Unexpected response format"}
+
+        # Process and return the token data with prices
+        tokens = [
+            {
+                "name": token.get("name"),
+                "symbol": token.get("symbol"),
+                "price_usd": token.get("priceUsd"),
+                "market_cap_usd": token.get("marketCapUsd"),
+                "volume_24h": token.get("volume_24h"),
+                # Add any other relevant fields here
+            }
+            for token in data['data']
+        ]
+        return {"results": tokens}
+
+    except requests.RequestException as e:
+        return {"error": str(e)}

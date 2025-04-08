@@ -1,14 +1,12 @@
 from fastapi import APIRouter
-from services.price_data import fetch_price_data
+from services.price_data import search_token_from_api  # Import service method
 
 router = APIRouter()
 
-@router.get("/price/{symbol}")
-def get_price(symbol: str):
-    try:
-        price = fetch_price_data(symbol)
-        if price is None:
-            return {"error": f"Price for {symbol} not found."}
-        return {"symbol": symbol, "price": price}
-    except Exception as e:
-        return {"error": str(e)}
+@router.get("/search/{token_query}")
+def search_token(token_query: str):
+    """
+    Endpoint to search for a token by its name using the Solana Tracker API.
+    """
+    result = search_token_from_api(token_query)  # Call service method
+    return result
