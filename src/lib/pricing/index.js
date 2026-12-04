@@ -16,7 +16,7 @@ export { CHAINS, CHAIN_IDS, INTERVALS, getChain } from './chains.js';
 /** Addresses are case-sensitive on Solana, not on EVM chains. */
 export const addrKey = (chain, address) => (chain === 'solana' ? address : address.toLowerCase());
 
-const useST = (chain) => chain === 'solana' && st.isConfigured();
+const viaSolanaTracker = (chain) => chain === 'solana' && st.isConfigured();
 
 /**
  * Full token data. `maxAgeMs` controls how fresh it must be; trades pass a
@@ -25,7 +25,7 @@ const useST = (chain) => chain === 'solana' && st.isConfigured();
 export async function getToken(chain, address, { maxAgeMs = 5000 } = {}) {
   getChain(chain);
   return cached(`token:${chain}:${addrKey(chain, address)}`, maxAgeMs, async () => {
-    if (useST(chain)) {
+    if (viaSolanaTracker(chain)) {
       try {
         return await st.getToken(address);
       } catch (err) {
@@ -39,7 +39,7 @@ export async function getToken(chain, address, { maxAgeMs = 5000 } = {}) {
 /** Current prices for many tokens on one chain. Map(addrKey -> {priceUsd, liquidityUsd, ...}) */
 export async function getPrices(chain, addresses) {
   if (!addresses.length) return new Map();
-  if (useST(chain)) {
+  if (viaSolanaTracker(chain)) {
     try {
       return await st.getPrices(addresses);
     } catch (err) {
@@ -80,7 +80,7 @@ export async function listTokens(chain, timeframe = '1h', filters = {}) {
   const active = Object.fromEntries(Object.entries(filters).filter(([k, v]) => FILTER_KEYS.includes(k) && v != null));
   const hasFilters = Object.keys(active).length > 0;
 
-  if (useST(chain)) {
+  if (viaSolanaTracker(chain)) {
     try {
       // applyFilters again in case the API ignores a parameter.
       if (hasFilters) return applyFilters(await cached(`list:solana:f:${JSON.stringify(active)}`, 90_000, () => st.searchFiltered(active)), active);
@@ -108,7 +108,7 @@ export async function getCandles(chain, address, interval = '1h') {
   const to = Math.floor(Date.now() / 1000);
   const from = to - step * 300;
   return cached(`candles:${chain}:${addrKey(chain, address)}:${interval}`, 30_000, async () => {
-    if (useST(chain)) {
+    if (viaSolanaTracker(chain)) {
       try {
         const c = await st.getCandles(address, interval, from, to);
         if (c.length) return c;
@@ -136,7 +136,7 @@ export async function searchTokens(query) {
       const t = await getToken('solana', q).catch(() => null);
       return t ? [t] : [];
     }
-    const [a, b] = await Promise.allSettled([useST('solana') ? st.search(q) : Promise.resolve([]), ds.search(q)]);
+    const [a, b] = await Promise.allSettled([viaSolanaTracker('solana') ? st.search(q) : Promise.resolve([]), ds.search(q)]);
     const results = [...(a.value || []), ...(b.value || [])];
     const seen = new Set();
     return results
@@ -161,6 +161,6 @@ export async function getNativePriceUsd(chain) {
 }
 
 export async function getRecentTrades(chain, address) {
-  if (!useST(chain)) return [];
+  if (!viaSolanaTracker(chain)) return [];
   return cached(`trades:${address}`, 10_000, () => st.getRecentTrades(address));
 }

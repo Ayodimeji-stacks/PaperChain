@@ -92,6 +92,8 @@ export default function TradePanel({ chain, token, position, onTraded }) {
       .then((r) => !cancelled && setQuote(r.quote))
       .catch((e) => !cancelled && setQuote({ ok: false, reason: e.message }));
     return () => { cancelled = true; };
+    // Re-quote only when these change, not on every position refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, side, orderType, dAmount, unit, fraction, position?.id, position?.quantity, chain, token.address, user?.slippageTolerancePct, user?.feePct]);
 
   if (!user) {

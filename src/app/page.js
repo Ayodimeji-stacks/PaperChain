@@ -39,7 +39,7 @@ function FilterInput({ def, value, onChange }) {
   const show = (v) => (v == null ? '' : formatCompact(v, { symbol: '' }).replace(/(\.\d*?)0+(?=[KMBT]?$)/, '$1').replace(/\.(?=[KMBT]?$)/, ''));
   const [draft, setDraft] = useState(show(value));
   const [bad, setBad] = useState(false);
-  useEffect(() => { setDraft(show(value)); setBad(false); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setDraft(show(value)); setBad(false); }, [value]);
 
   function commit() {
     const t = draft.trim();
