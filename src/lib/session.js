@@ -1,5 +1,5 @@
 // Session tokens: a signed JWT in an httpOnly cookie. This file has no Next.js
-// imports so middleware (edge runtime) can use it too.
+// imports, so the worker and any runtime can use it.
 
 import { SignJWT, jwtVerify } from 'jose';
 
