@@ -1,0 +1,147 @@
+// PaperChain database schema.
+// All money and prices are stored in USD as exact decimals. Display currency
+// (GBP, EUR, native coin) is applied only when showing the user's own money.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Currency {
+  USD
+  GBP
+  EUR
+}
+
+enum PositionStatus {
+  OPEN
+  CLOSED
+}
+
+enum Side {
+  BUY
+  SELL
+}
+
+enum FillTrigger {
+  MANUAL
+  STOP_LOSS
+  TAKE_PROFIT
+  LIMIT
+}
+
+enum OrderStatus {
+  PENDING
+  FILLED
+  CANCELLED
+  FAILED
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  passwordHash       String
+  balanceUsd         Decimal  @default(10000) @db.Decimal(38, 18)
+  startingBalanceUsd Decimal  @default(10000) @db.Decimal(38, 18)
+
+  // Display settings: these only change how the user's own money is shown.
+  currency   Currency @default(USD)
+  showNative Boolean  @default(false)
+
+  // Trading settings
+  slippageTolerancePct Decimal @default(5) @db.Decimal(10, 4)
+  feePct               Decimal @default(1) @db.Decimal(10, 4)
+  realismMode          Boolean @default(true) // liquidity-based price impact
+
+  lastResetAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  positions Position[]
+  orders    LimitOrder[]
+}
+
+// One position per user per token while open. Buys add to it, sells reduce it.
+model Position {
+  id           String         @id @default(cuid())
+  userId       String
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chain        String
+  tokenAddress String
+  symbol       String
+  name         String
+  status       PositionStatus @default(OPEN)
+
+  quantity       Decimal @db.Decimal(38, 18) // tokens still held
+  costBasisUsd   Decimal @db.Decimal(38, 18) // USD cost of the tokens still held (incl. buy fees)
+  realizedPnlUsd Decimal @default(0) @db.Decimal(38, 18)
+
+  stopLossPrice   Decimal? @db.Decimal(38, 18)
+  takeProfitPrice Decimal? @db.Decimal(38, 18)
+
+  openedAt DateTime  @default(now())
+  closedAt DateTime?
+
+  fills Fill[]
+
+  @@index([userId, status])
+  @@index([status])
+}
+
+model Fill {
+  id         String   @id @default(cuid())
+  positionId String
+  position   Position @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  side       Side
+  trigger    FillTrigger @default(MANUAL)
+
+  quantity       Decimal @db.Decimal(38, 18)
+  marketPriceUsd Decimal @db.Decimal(38, 18) // quoted price at execution
+  execPriceUsd   Decimal @db.Decimal(38, 18) // price after impact
+  amountUsd      Decimal @db.Decimal(38, 18) // BUY: total spent incl. fee. SELL: net received after fee
+  feeUsd         Decimal @db.Decimal(38, 18)
+  priceImpactPct Decimal @db.Decimal(20, 8)
+  nativePriceUsd Decimal @db.Decimal(38, 18) // SOL/ETH/BNB price at the time, for native-currency P&L
+  realizedPnlUsd Decimal? @db.Decimal(38, 18) // SELL only
+
+  createdAt DateTime @default(now())
+
+  @@index([positionId])
+}
+
+// Buy-limit orders: the USD amount is reserved from the balance when placed.
+model LimitOrder {
+  id              String      @id @default(cuid())
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chain           String
+  tokenAddress    String
+  symbol          String
+  name            String
+  amountUsd       Decimal     @db.Decimal(38, 18)
+  triggerPriceUsd Decimal     @db.Decimal(38, 18) // fills when price <= trigger
+  stopLossPrice   Decimal?    @db.Decimal(38, 18)
+  takeProfitPrice Decimal?    @db.Decimal(38, 18)
+  status          OrderStatus @default(PENDING)
+  failReason      String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([userId, status])
+  @@index([status])
+}
+
+// Prices seen by the worker; used to build fallback candles for tokens no
+// candle provider covers.
+model PriceTick {
+  id           BigInt   @id @default(autoincrement())
+  chain        String
+  tokenAddress String
+  priceUsd     Decimal  @db.Decimal(38, 18)
+  createdAt    DateTime @default(now())
+
+  @@index([chain, tokenAddress, createdAt])
+}
